@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Board Game Buddy</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101820;
+      --panel: #1c2a35;
+      --text: #f5f7fa;
+      --muted: #b8c4ce;
+      --accent: #74e0b2;
+      --border: #3b4b57;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.45 system-ui, sans-serif;
+    }
+
+    main { max-width: 760px; margin: auto; }
+    h1 { margin: 0 0 4px; }
+    h2 { margin-top: 0; }
+    .sub, .hint { color: var(--muted); }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input, select, button {
+      font: inherit;
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+
+    input, select {
+      min-width: 130px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    input { flex: 1; }
+
+    button {
+      color: #10231c;
+      background: var(--accent);
+      border: 0;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary { background: #d6e1e8; }
+    button.danger { background: #ffb4a9; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .player {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .player:last-child { border-bottom: 0; }
+    .money { color: var(--accent); font-weight: 800; font-size: 1.1rem; }
+    .player-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .player-actions button { padding: 8px 10px; }
+    .result { min-height: 28px; margin-top: 12px; font-weight: 700; }
+
+    .card-stage {
+      perspective: 1000px;
+      margin: 16px 0 10px;
+      touch-action: none;
+    }
+
+    .card {
+      min-height: 190px;
+      width: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform .28s ease;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .card.revealed { transform: rotateY(180deg); }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      padding: 20px;
+      border: 4px solid #f4d27a;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .card-back {
+      color: white;
+      border-color: white;
+      background: repeating-linear-gradient(
+        45deg, #b33a32, #b33a32 12px, #8f2925 12px, #8f2925 24px
+      );
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .card-front {
+      color: #202020;
+      background: #f9f1d2;
+      transform: rotateY(180deg);
+    }
+
+    .card-type {
+      margin-bottom: 10px;
+      color: #6d382b;
+      font-size: .9rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .card-text { font-size: 1.15rem; font-weight: 700; }
+    .saved-card-row { display: flex; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+
+    @media (max-width: 480px) {
+      body { padding: 12px; }
+      .player { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🎲 Board Game Buddy</h1>
+  <div class="sub">An offline helper for playing together around the board.</div>
+
+  <section class="panel">
+    <h2>Players</h2>
+    <form id="addForm" class="row">
+      <input id="nameInput" placeholder="Enter a player's name" maxlength="24" required>
+      <button type="submit">Add player</button>
+    </form>
+    <div id="players"></div>
+    <p class="hint">Players start with $1,500. Game data is saved in this browser on this device.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Pay or collect</h2>
+    <div class="row">
+      <select id="fromPlayer" aria-label="Player paying or collecting"></select>
+      <select id="toPlayer" aria-label="Player receiving money"></select>
+      <input id="amount" type="number" min="1" step="1" placeholder="Amount" inputmode="numeric">
+      <button id="transferButton">Transfer</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="secondary" id="collectButton">Collect $200</button>
+      <button class="secondary" id="payBankButton">Pay bank</button>
+    </div>
+    <div id="moneyResult" class="result" aria-live="polite"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Game extras</h2>
+    <div class="row">
+      <button id="diceButton">🎲 Roll dice</button>
+      <button class="secondary" id="drawButton">🃏 Draw a card</button>
+      <button class="secondary" id="wheelButton">🎡 Spin wheel</button>
+    </div>
+    <div id="extraResult" class="result" aria-live="polite"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Cards</h2>
+    <p class="hint">
+      Draw a card, then press and hold the rectangle to reveal it. Release to turn it face down.
+      These built-in cards are original to this app.
+    </p>
+    <div class="row">
+      <select id="deckType" aria-label="Choose a card deck">
+        <option value="Chance">Chance</option>
+        <option value="Community Chest">Community Chest</option>
+      </select>
+      <button class="secondary" id="drawCardButton">Draw from selected deck</button>
+    </div>
+
+    <div class="card-stage">
+      <div class="card" id="card">
+        <div class="card-face card-back">Press and hold to reveal</div>
+        <div class="card-face card-front">
+          <div class="card-type" id="cardType">No card drawn</div>
+          <div class="card-text" id="cardText">Draw a card to begin.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <select id="saveToPlayer" aria-label="Save card under this player"></select>
+      <button id="saveCardButton" disabled>Save drawn card to player</button>
+    </div>
+    <div id="saveResult" class="hint" aria-live="polite"></div>
+
+    <h3>Make a blank/custom card</h3>
+    <div class="row">
+      <select id="customDeckType" aria-label="Custom card deck">
+        <option value="Chance">Chance</option>
+        <option value="Community Chest">Community Chest</option>
+        <option value="Custom">Custom</option>
+      </select>
+      <input id="customCardText" placeholder="Write your own card wording">
+      <button id="addCustomCardButton">Add card</button>
+    </div>
+
+    <div id="savedCards"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Board theme</h2>
+    <div class="row">
+      <input id="boardName" placeholder="Board or theme name">
+      <button class="secondary" id="saveBoardButton">Save name</button>
+    </div>
+    <p class="hint" id="boardLabel">No board name saved.</p>
+  </section>
+
+  <section class="panel">
+    <button class="danger" id="resetButton">Start a new game</button>
+    <p class="hint">This clears players, balances, custom cards, and saved cards from this device.</p>
+  </section>
+</main>
+
+<script>
+  const STORAGE_KEY = "boardGameBuddySave";
+
+  // These are newly written sample cards, not copied Monopoly card text.
+  const starterCards = [
+    { id: "starter-c1", type: "Chance", text: "Collect $100 from the bank." },
+    { id: "starter-c2", type: "Chance", text: "Pay $50 to the bank." },
+    { id: "starter-c3", type: "Chance", text: "Collect $25 from every player." },
+    { id: "starter-c4", type: "Chance", text: "Move ahead 3 spaces on your board." },
+    { id: "starter-c5", type: "Chance", text: "Pay each player $20." },
+    { id: "starter-c6", type: "Chance", text: "Take a break. Nothing happens." },
+    { id: "starter-h1", type: "Community Chest", text: "Collect $50 from the bank." },
+    { id: "starter-h2", type: "Community Chest", text: "Pay $25 to the bank." },
+    { id: "starter-h3", type: "Community Chest", text: "Collect $20 from every player." },
+    { id: "starter-h4", type: "Community Chest", text: "Choose a player to collect $30 from." },
+    { id: "starter-h5", type: "Community Chest", text: "Collect $75 from the bank." },
+    { id: "starter-h6", type: "Community Chest", text: "Nothing happens. Keep playing!" }
+  ];
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return {
+        players: Array.isArray(saved?.players) ? saved.players : [],
+        boardName: saved?.boardName || "",
+        customCards: Array.isArray(saved?.customCards) ? saved.customCards : [],
+        savedCards: Array.isArray(saved?.savedCards) ? saved.savedCards : []
+      };
+    } catch {
+      return { players: [], boardName: "", customCards: [], savedCards: [] };
+    }
+  }
+
+  let state = loadState();
+  let currentCard = null;
+
+  const $ = id => document.getElementById(id);
+  const money = amount => "$" + Number(amount).toLocaleString();
+
+  function allCards() {
+    return [...starterCards, ...state.customCards];
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+  }
+
+  function render() {
+    renderPlayers();
+    renderPlayerSelects();
+    renderSavedCards();
+
+    $("boardName").value = state.boardName;
+    $("boardLabel").textContent = state.boardName
+      ? "Current board/theme: " + state.boardName
+      : "No board name saved.";
+
+    $("transferButton").disabled = state.players.length < 2;
+    $("collectButton").disabled = state.players.length < 1;
+    $("payBankButton").disabled = state.players.length < 1;
+    $("saveCardButton").disabled = !currentCard || state.players.length < 1;
+  }
+
+  function renderPlayers() {
+    const area = $("players");
+    area.innerHTML = "";
+
+    state.players.forEach((player, index) => {
+      const row = document.createElement("div");
+      row.className = "player";
+
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = player.name;
+      const balance = document.createElement("span");
+      balance.className = "money";
+      balance.textContent = money(player.cash);
+      info.append(name, document.createElement("br"), balance);
+
+      const actions = document.createElement("div");
+      actions.className = "player-actions";
+
+      const collect = document.createElement("button");
+      collect.className = "secondary";
+      collect.textContent = "+ $200";
+      collect.onclick = () => changeCash(index, 200, "Collected $200 from the bank.");
+
+      const pay = document.createElement("button");
+      pay.className = "secondary";
+      pay.textContent = "− $200";
+      pay.onclick = () => changeCash(index, -200, "Paid $200 to the bank.");
+
+      const remove = document.createElement("button");
+      remove.className = "danger";
+      remove.textContent = "Remove";
+      remove.onclick = () => {
+        if (!confirm(`Remove ${player.name} and their saved cards?`)) return;
+        state.savedCards = state.savedCards.filter(card => card.playerName !== player.name);
+        state.players.splice(index, 1);
+        saveState();
+      };
+
+      actions.append(collect, pay, remove);
+      row.append(info, actions);
+      area.append(row);
+    });
+  }
+
+  function renderPlayerSelects() {
+    ["fromPlayer", "toPlayer", "saveToPlayer"].forEach(id => {
+      const select = $(id);
+      const oldValue = select.value;
+      select.innerHTML = "";
+
+      state.players.forEach((player, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = player.name;
+        select.append(option);
+      });
+
+      if (state.players[Number(oldValue)]) select.value = oldValue;
+    });
+  }
+
+  function renderSavedCards() {
+    const area = $("savedCards");
+    area.innerHTML = "";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Cards saved for players";
+    area.append(heading);
+
+    let anySaved = false;
+
+    state.players.forEach(player => {
+      const cards = state.savedCards.filter(card => card.playerName === player.name);
+      if (!cards.length) return;
+      anySaved = true;
+
+      const playerHeading = document.createElement("p");
+      const strong = document.createElement("strong");
+      strong.textContent = player.name;
+      playerHeading.append(strong);
+      area.append(playerHeading);
+
+      cards.forEach(card => {
+        const row = document.createElement("div");
+        row.className = "saved-card-row";
+
+        const view = document.createElement("button");
+        view.className = "secondary";
+        view.textContent = `${card.type} — press and hold to view`;
+        view.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          currentCard = card;
+          showCardFace();
+        });
+        view.addEventListener("pointerup", hideCardFace);
+        view.addEventListener("pointerleave", hideCardFace);
+        view.addEventListener("pointercancel", hideCardFace);
+
+        const remove = document.createElement("button");
+        remove.className = "danger";
+        remove.textContent = "Remove saved card";
+        remove.onclick = () => {
+          const index = state.savedCards.indexOf(card);
+          if (index !== -1) state.savedCards.splice(index, 1);
+          saveState();
+        };
+
+        row.append(view, remove);
+        area.append(row);
+      });
+    });
+
+    if (!anySaved) {
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = "No cards saved yet.";
+      area.append(note);
+    }
+  }
+
+  function showCardFace() {
+    if (!currentCard) return;
+    $("cardType").textContent = currentCard.type;
+    $("cardText").textContent = currentCard.text;
+    $("card").classList.add("revealed");
+  }
+
+  function hideCardFace() {
+    $("card").classList.remove("revealed");
+  }
+
+  function drawCard(type) {
+    const deck = allCards().filter(card => card.type === type || card.type === "Custom");
+
+    if (!deck.length) {
+      currentCard = null;
+      $("cardType").textContent = "No cards";
+      $("cardText").textContent = "Add a card to this deck first.";
+      $("card").classList.remove("revealed");
+      $("saveCardButton").disabled = true;
+      return;
+    }
+
+    currentCard = deck[Math.floor(Math.random() * deck.length)];
+    $("cardType").textContent = currentCard.type;
+    $("cardText").textContent = currentCard.text;
+    $("card").classList.remove("revealed");
+    $("saveCardButton").disabled = state.players.length === 0;
+    $("saveResult").textContent = "Card drawn. Press and hold the rectangle to read it.";
+  }
+
+  function changeCash(index, amount, message) {
+    const player = state.players[index];
+    if (!player) return;
+    player.cash += amount;
+    saveState();
+    $("moneyResult").textContent = `${player.name}: ${message}`;
+  }
+
+  $("addForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const name = $("nameInput").value.trim();
+    if (!name) return;
+    state.players.push({ name, cash: 1500 });
+    $("nameInput").value = "";
+    saveState();
+  });
+
+  $("transferButton").onclick = () => {
+    const from = Number($("fromPlayer").value);
+    const to = Number($("toPlayer").value);
+    const amount = Math.floor(Number($("amount").value));
+
+    if (from === to) {
+      $("moneyResult").textContent = "Choose two different players.";
+      return;
+    }
+    if (!Number.isFinite(amount) || amount < 1) {
+      $("moneyResult").textContent = "Enter an amount greater than zero.";
+      return;
+    }
+    if (state.players[from].cash < amount) {
+      $("moneyResult").textContent = "That player doesn’t have enough money.";
+      return;
+    }
+
+    state.players[from].cash -= amount;
+    state.players[to].cash += amount;
+    const message =
+      `${state.players[from].name} paid ${money(amount)} to ${state.players[to].name}.`;
+
+    saveState();
+    $("moneyResult").textContent = message;
+    $("amount").value = "";
+  };
+
+  $("collectButton").onclick = () => {
+    changeCash(Number($("fromPlayer").value), 200, "Collected $200 from the bank.");
+  };
+
+  $("payBankButton").onclick = () => {
+    const index = Number($("fromPlayer").value);
+    const amount = Math.floor(Number($("amount").value));
+
+    if (!Number.isFinite(amount) || amount < 1) {
+      $("moneyResult").textContent = "Enter the payment amount first.";
+      return;
+    }
+    if (state.players[index].cash < amount) {
+      $("moneyResult").textContent = "That player doesn’t have enough money.";
+      return;
+    }
+
+    changeCash(index, -amount, `Paid ${money(amount)} to the bank.`);
+    $("amount").value = "";
+  };
+
+  $("diceButton").onclick = () => {
+    const die1 = 1 + Math.floor(Math.random() * 6);
+    const die2 = 1 + Math.floor(Math.random() * 6);
+    $("extraResult").textContent =
+      `You rolled ${die1} and ${die2} — total: ${die1 + die2}.`;
+  };
+
+  $("drawButton").onclick = () => drawCard($("deckType").value);
+  $("drawCardButton").onclick = () => drawCard($("deckType").value);
+
+  $("wheelButton").onclick = () => {
+    const events = [
+      "Bonus round!",
+      "Take a quick snack break.",
+      "Choose someone to go next.",
+      "Everyone collects $10 from the bank.",
+      "Nothing happens this time!",
+      "Choose a player to collect $20 from."
+    ];
+    $("extraResult").textContent =
+      "Wheel: " + events[Math.floor(Math.random() * events.length)];
+  };
+
+  $("card").addEventListener("pointerdown", event => {
+    event.preventDefault();
+    showCardFace();
+  });
+  $("card").addEventListener("pointerup", hideCardFace);
+  $("card").addEventListener("pointerleave", hideCardFace);
+  $("card").addEventListener("pointercancel", hideCardFace);
+
+  $("saveCardButton").onclick = () => {
+    if (!currentCard || state.players.length === 0) return;
+    const player = state.players[Number($("saveToPlayer").value)];
+    if (!player) return;
+
+    state.savedCards.push({
+      playerName: player.name,
+      type: currentCard.type,
+      text: currentCard.text
+    });
+    saveState();
+    $("saveResult").textContent = `Card saved under ${player.name}.`;
+  };
+
+  $("addCustomCardButton").onclick = () => {
+    const text = $("customCardText").value.trim();
+    if (!text) {
+      alert("Write some card wording first.");
+      return;
+    }
+
+    state.customCards.push({
+      id: "custom-" + Date.now() + "-" + Math.random().toString(16).slice(2),
+      type: $("customDeckType").value,
+      text
+    });
+
+    $("customCardText").value = "";
+    saveState();
+    $("saveResult").textContent = "Your card was added to the deck.";
+  };
+
+  $("saveBoardButton").onclick = () => {
+    state.boardName = $("boardName").value.trim();
+    saveState();
+  };
+
+  $("resetButton").onclick = () => {
+    if (!confirm("Start a new game? This clears all saved game data on this device.")) return;
+    state = { players: [], boardName: "", customCards: [], savedCards: [] };
+    currentCard = null;
+    $("moneyResult").textContent = "";
+    $("extraResult").textContent = "";
+    $("saveResult").textContent = "";
+    $("cardType").textContent = "No card drawn";
+    $("cardText").textContent = "Draw a card to begin.";
+    $("card").classList.remove("revealed");
+    saveState();
+  };
+
+  render();
+</script>
+</body>
+</html>
